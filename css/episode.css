@@ -276,3 +276,124 @@
   .scene-card.is-cut { animation: none; filter: grayscale(1) brightness(0.62); }
   .scene-card.is-cut::after { animation: none; opacity: 1; }
 }
+
+.chop-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+
+/* Card size: every queen the same, the winner a touch bigger.
+   Change --chop-w to resize them all together. */
+.chop-stage { --chop-w: clamp(110px, min(16vw, 19vh), 190px); }
+.chop-stage .scene-item { width: var(--chop-w); }
+.chop-stage .scene-card { width: 100%; max-width: none; }
+.chop-winner { position: relative; z-index: 2; width: calc(var(--chop-w) * 1.15) !important; }
+
+/* Space under the winner. The lipstick slides down into it from the top edge,
+   so it looks like it comes out from under the card. */
+.chop-slot {
+  width: 100%;
+  height: clamp(36px, 6vh, 64px);          /* the gap in the prompt screen */
+  display: flex;
+  justify-content: center;
+  overflow: hidden;
+}
+.chop-slot.has-lipstick { height: clamp(78px, 11vh, 104px); }
+
+.chop-bottoms {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: clamp(24px, 4vw, 56px);
+  margin-top: 6px;
+}
+
+.lipstick {
+  display: flex;
+  align-items: stretch;
+  width: clamp(240px, 42vw, 380px);          /* every lipstick is exactly this wide */
+  height: clamp(54px, 8vh, 76px);
+  margin-top: 12px;
+  border-radius: 4px;
+  overflow: hidden;
+  filter: drop-shadow(0 6px 8px rgba(18, 58, 43, 0.35));
+  transform: translateY(-140%);
+  opacity: 0;
+}
+
+/* The cap on the left. Its right edge is the thin gold line. */
+.lipstick-gold {
+  flex: 0 0 clamp(52px, 11%, 84px);
+  background: linear-gradient(180deg, #3a3a3a 0%, #111 14%, #050505 100%);
+  border-right: 3px solid #d9a826;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+/* The long part with the name */
+.lipstick-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  overflow: hidden;
+  font-family: "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  font-stretch: condensed;
+  font-weight: 700;
+  font-size: calc(clamp(1.3rem, 3vw, 2.1rem) * var(--fit, 1));   /* --fit shrinks long names */
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: #fff;
+  background: linear-gradient(180deg, #3a3a3a 0%, #111 14%, #050505 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+.is-new .lipstick { animation: lipstick-out 1s cubic-bezier(0.2, 0.9, 0.3, 1.1) 0.6s both; }
+
+@keyframes lipstick-out {
+  0%   { transform: translateY(-140%); opacity: 1; }
+  100% { transform: translateY(0);     opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-new .lipstick { animation: none; transform: none; opacity: 1; }
+}
+
+
+/* ---------- Non Elimination Premiere: WAIT... then a pause ---------- */
+.pause-in {
+  opacity: 0;
+  margin: clamp(14px, 3vh, 28px) 0 0;
+  font-family: var(--font-logo);
+  font-weight: 800;
+  font-size: clamp(1.3rem, 3vw, 2.1rem);     /* make smaller or bigger here */
+  color: var(--ink-deep);
+}
+.is-new .pause-in { animation: pause-in 0.6s ease 2s both; }
+
+/* The pink BTM2 tags (double save) appear with the line */
+.scene-tag.dbtm { background: #ee6aae !important; color: #fff !important; opacity: 0; }
+.is-new .scene-tag.dbtm { animation: pause-in 0.6s ease 2s both; }
+
+@keyframes pause-in {
+  0%   { opacity: 0; transform: translateY(8px) scale(0.97); }
+  100% { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-new .pause-in, .is-new .scene-tag.dbtm { animation: none; opacity: 1; }
+}
+/* Riggory: pickable lipsticks (the chop) */
+.rig-grid[data-kind="chop"] { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.rig-lipstick {
+  background: none; border: 0; padding: 6px; border-radius: 6px; cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+.rig-lipstick .lipstick { transform: none; opacity: 1; animation: none; margin-top: 0; }
+.rig-lipstick:hover, .rig-lipstick:focus-visible { transform: translateY(-2px) scale(1.04); outline: none; }
+.rig-lipstick.is-selected { box-shadow: 0 0 0 4px var(--accent-soft), 0 0 0 7px var(--accent); }

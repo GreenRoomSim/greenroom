@@ -57,6 +57,23 @@ const Episode = (function () {
   function name(id) { return queenData(id).name; }
   function names(ids) { return ids.map(name).join(', '); }
   function item(id, tag, tone, fx) { return { id: id, tag: tag, tone: tone, fx: fx }; }
+  // Shuffle a list of queen ids for display (critiques, runway) so the order never
+  // gives away who won or who is in the bottom. The shuffle is remembered on the
+  // log, so going back to a screen shows the same order.
+  function mix(log, key, list) {
+    const sig = list.slice().sort().join('|');
+    const slot = '_mix_' + key;
+    if (!log[slot] || log[slot].sig !== sig) {
+      const copy = list.slice();
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const t = copy[i]; copy[i] = copy[j]; copy[j] = t;
+      }
+      log[slot] = { sig: sig, order: copy };
+    }
+    return log[slot].order;
+  }
+
   function plain(ids) { return ids.map(function (id) { return item(id); }); }
 
 
@@ -101,7 +118,7 @@ const Episode = (function () {
     // The tops (no bottoms in a premiere)
     out.push({ id: 'critiques', title: 'The critiques',
                text: 'The judges give their critiques.',
-               groups: [{ label: 'Tops', items: plain(ev.critiques.tops) }] });
+               groups: [{ label: 'Tops', items: plain(mix(log, 'tops', ev.critiques.tops)) }] });
 
     // The other tops are safe; the top 2 are named
     const topGroups = [];
@@ -240,7 +257,7 @@ const Episode = (function () {
   // of the bottom queens (nobody else lip syncs).
   function buildLegacyScenes(log, ev) {
     const out = [];
-    const everyone = ev.safe.queens.concat(ev.critiques.tops, ev.critiques.bottoms);
+    const everyone = mix(log, 'runway', ev.safe.queens.concat(ev.critiques.tops, ev.critiques.bottoms));
     const r = ev.results, ch = ev.chop;
     const winner = ev.lipsync.winner, loser = ev.lipsync.loser;
 
@@ -270,18 +287,28 @@ const Episode = (function () {
 
     out.push({ id: 'critiques', title: 'The critiques',
                text: 'The judges give their critiques.',
-               groups: [{ label: 'Tops', items: plain(ev.critiques.tops) },
-                        { label: 'Bottoms', items: plain(ev.critiques.bottoms) }] });
+               groups: [{ label: 'Tops', items: plain(mix(log, 'tops', ev.critiques.tops)) },
+                        { label: 'Bottoms', items: plain(mix(log, 'bottoms', ev.critiques.bottoms)) }] });
 
-    out.push({ id: 'top', kicker: 'The top queens', together: true,
-               groups: [{ size: 'mid', items: r.top2.map(function (id) { return item(id, 'TOP 2', 'top2'); }),
-                          text: r.top2.map(name).join(' and ') + ', you are the top two of the week. You will lip sync for your legacy!' }] });
+    const legacyTop = [];
+    if (r.high.length) {
+      legacyTop.push({ size: 'compact',
+                       items: r.high.map(function (id) { return item(id, 'HIGH', 'high'); }),
+                       text: 'Excellent work this week, you are safe.' });
+    }
+    legacyTop.push({ size: 'mid', items: r.top2.map(function (id) { return item(id, 'TOP 2', 'top2'); }),
+                     text: r.top2.map(name).join(' and ') + ', you are the top two of the week. You will lip sync for your legacy!' });
+    out.push({ id: 'top', kicker: 'The top queens', together: true, groups: legacyTop });
 
-    out.push({ id: 'bottom', kicker: 'The bottom queens', together: true,
-               groups: [{ size: 'compact',
-                          items: r.btm2.map(function (id) { return item(id, 'BTM' + r.btm2.length, 'btm'); }),
-                          text: r.btm2.map(name).join(', ') + ', I\u2019m sorry my dear, but you are up for elimination. ' +
-                                'The winner of the lip sync will decide who goes home.' }] });
+    const legacyBtm = [];
+    if (r.low) {
+      legacyBtm.push({ size: 'mid', items: [item(r.low, 'LOW', 'low')], text: name(r.low) + ', you are... safe.' });
+    }
+    legacyBtm.push({ size: 'compact',
+                     items: r.btm2.map(function (id) { return item(id, 'BTM' + r.btm2.length, 'btm'); }),
+                     text: r.btm2.map(name).join(', ') + ', I\u2019m sorry my dear, but you are up for elimination. ' +
+                           'The winner of the lip sync will decide who goes home.' });
+    out.push({ id: 'bottom', kicker: 'The bottom queens', together: true, groups: legacyBtm });
 
     const song = ev.lipsync.song;
     out.push({ id: 'lipsync', title: 'Lip sync for your legacy',
@@ -295,12 +322,27 @@ const Episode = (function () {
                         { size: 'compact', items: [item(loser, 'TOP 2', 'top2')],
                           text: name(loser) + ', you were fierce tonight. You are safe.' }] });
 
+    // The chop: the winner on top, the bottoms below. Continue, and a lipstick
+    // with the chopped queen's name slides out from under the winner's card.
     out.push({ id: 'chop', title: 'The chop',
-               text: name(winner) + ', who will you chop?',
-               groups: [{ big: true, items: ch.bottoms.map(function (id) { return item(id, null, null, 'glow'); }) }] });
+               text: name(winner) + ', who do you want to give the chop?',
+               chop: { winner: winner, bottoms: ch.bottoms } });
+
+    if (ch.blocked) {
+      // Non Elimination Premiere: the host stops the winner before she names anyone
+      // One screen: WAIT..., then after a pause the line and the pink BTM2 tags appear
+      out.push({ id: 'block', title: 'WAIT...',
+                 pause: 'No one is going home tonight!!',
+                 groups: [{ big: true, items: ch.bottoms.map(function (id) { return item(id, 'BTM2', 'dbtm', 'glow'); }) }] });
+      out.push({ id: 'track', title: 'Track record', track: true });
+      return out;
+    }
+
+    out.push({ id: 'chop-reveal', title: 'The chop',
+               chop: { winner: winner, bottoms: ch.bottoms, reveal: ch.chopped } });
 
     out.push({ id: 'sashay', title: 'Sashay away',
-               text: name(winner) + ' has chosen to chop ' + name(ch.chopped) + '. ' + name(ch.chopped) + ', sashay away.',
+               text: name(ch.chopped) + ', sashay away.',
                groups: [{ big: true, items: [item(ch.chopped, 'ELIMINATED', 'elim', 'out')] }] });
 
     out.push({ id: 'track', title: 'Track record', track: true });
@@ -316,7 +358,7 @@ const Episode = (function () {
     const out = [];
 
     // Everyone still in the competition this week
-    const everyone = ev.safe.queens.concat(ev.critiques.tops, ev.critiques.bottoms);
+    const everyone = mix(log, 'runway', ev.safe.queens.concat(ev.critiques.tops, ev.critiques.bottoms));
 
     if (ev.entrance) {
       out.push({ id: 'entrance', title: 'Welcome to the Werk Room',
@@ -344,8 +386,8 @@ const Episode = (function () {
 
     out.push({ id: 'critiques', title: 'The critiques',
                text: 'The judges give their critiques.',
-               groups: [{ label: 'Tops', items: plain(ev.critiques.tops) },
-                        { label: 'Bottoms', items: plain(ev.critiques.bottoms) }] });
+               groups: [{ label: 'Tops', items: plain(mix(log, 'tops', ev.critiques.tops)) },
+                        { label: 'Bottoms', items: plain(mix(log, 'bottoms', ev.critiques.bottoms)) }] });
 
     // Top results: winner on top, highs underneath
     const r = ev.results;
@@ -442,12 +484,49 @@ const Episode = (function () {
     return card;
   }
 
+  // The chop screen (Lip Sync Legacy). chop = { winner, bottoms, reveal }.
+  // reveal = the chopped queen's id: a lipstick slides out and her name appears.
+  function drawChop(chop) {
+    const box = make('div', 'chop-stage');
+    const reveal = chop.reveal || null;
+
+    const top = make('div', 'scene-item chop-winner');
+    top.style.setProperty('--d', '0.1s');
+    top.style.setProperty('--tag-gap', '0s');
+    top.appendChild(makeQueenCard(chop.winner, 'winner'));
+    top.appendChild(make('span', 'scene-tag win', 'WIN'));
+    box.appendChild(top);
+
+    // The slot under the winner's card. The lipstick starts hidden above it.
+    const slot = make('div', 'chop-slot' + (reveal ? ' has-lipstick' : ''));
+    if (reveal) {
+      const stick = make('div', 'lipstick');
+      stick.appendChild(make('span', 'lipstick-gold'));
+      stick.appendChild(lipstickLabel(queenData(reveal).name));
+      slot.appendChild(stick);
+    }
+    box.appendChild(slot);
+
+    const row = make('div', 'chop-bottoms');
+    chop.bottoms.forEach(function (id, i) {
+      const wrap = make('div', 'scene-item');
+      wrap.style.setProperty('--d', (reveal ? 0 : 0.5 + i * STEP).toFixed(2) + 's');
+      wrap.appendChild(makeQueenCard(id, 'glow'));
+      row.appendChild(wrap);
+    });
+    box.appendChild(row);
+
+    stageBox.appendChild(box);
+  }
+
   function drawScene(scene) {
     stageBox.textContent = '';
     if (scene.kicker) stageBox.appendChild(make('p', 'scene-kicker', scene.kicker));
     if (scene.title)  stageBox.appendChild(make('h3', 'scene-title', scene.title));
     if (scene.big)    stageBox.appendChild(make('p', 'scene-big', scene.big));
     if (scene.text)   stageBox.appendChild(make('p', 'scene-text', scene.text));
+
+    if (scene.chop) drawChop(scene.chop);
 
     // Performance categories: one row per category, each row appears as one piece
     if (scene.cats) {
@@ -508,6 +587,9 @@ const Episode = (function () {
     }
 
     // Track record table (built from the season so far)
+    // Appears after a short pause, underneath the cards
+    if (scene.pause) stageBox.appendChild(make('p', 'scene-text pause-in', scene.pause));
+
     if (scene.track) stageBox.appendChild(TrackRecord.build(season, queenData));
 
     // Confetti for the winner reveal
@@ -719,6 +801,7 @@ const Episode = (function () {
                   appearing: d.active.map(function (q) { return q.id; }),
                   events: d.events.concat(GRX.resultEvents(d)) };
     if (d.kind === 'premiere') log.premiere = true;
+    if (d.kind === 'legacy') { log.legacy = true; log.blocked = !!d.blocked; if (d.blocked) log.double = 'shantay'; }
     if (d.talent) log.talentShow = d.talent;
     return log;
   }
@@ -749,6 +832,30 @@ const Episode = (function () {
     return card;
   }
 
+  // The name written on a lipstick: very long names use just the first name, and
+  // anything still long is shrunk to fit (every lipstick is the same size).
+  function lipstickLabel(name) {
+    let text = name;
+    if (text.length > 12 && text.indexOf(' ') > 0) text = text.split(' ')[0];
+    const label = make('span', 'lipstick-name', text);
+    if (text.length > 9) label.style.setProperty('--fit', (9 / text.length).toFixed(2));
+    return label;
+  }
+
+  // A pickable lipstick (the chop): same look as the lipstick on the chop screen
+  function rigLipstick(id) {
+    const queen = queenData(id);
+    const b = make('button', 'rig-lipstick');
+    b.type = 'button';
+    b.setAttribute('aria-pressed', 'false');
+    b.setAttribute('aria-label', queen.name);
+    const stick = make('span', 'lipstick');
+    stick.appendChild(make('span', 'lipstick-gold'));
+    stick.appendChild(lipstickLabel(queen.name));
+    b.appendChild(stick);
+    return b;
+  }
+
   let rigDialog = null, rigTitle = null, rigText = null, rigGrid = null, rigExtra = null, rigActions = null;
 
   function ensureRigDialog() {
@@ -774,6 +881,15 @@ const Episode = (function () {
   function rigStepsFor(mode, opts) {
     const steps = [];
     if (!opts) return steps;
+    if (draft.kind === 'legacy') {
+      if (mode === 'lipsync') steps.push('lswin');
+      else if (mode === 'chop') { if (!opts.blocked && opts.chop.length > 1) steps.push('chop'); }
+      else {
+        if (opts.top2.length > 2) steps.push('top2');
+        if (opts.pool.length === 3) steps.push('low');
+      }
+      return steps;
+    }
     if (draft.kind === 'premiere') {
       if (mode === 'lipsync') steps.push('lswin');
       else if (opts.top2.length > 2) steps.push('top2');
@@ -794,13 +910,32 @@ const Episode = (function () {
     ensureRigDialog();
 
     const premiere = draft.kind === 'premiere';
-    const pick = premiere
+    const legacy = draft.kind === 'legacy';
+    const pick = legacy
+      ? { top2: draft.pair.map(function (q) { return q.id; }), lswin: draft.winner.id, chop: draft.chopped.id,
+          lowMode: draft.low ? 'low' : (draft.bottoms.length === 3 ? 'btm3' : 'nolow'),
+          low: draft.low ? draft.low.id
+               : (draft.bottoms.length === 3 ? opts.pool[0]
+                  : opts.pool.find(function (id) { return !draft.bottoms.some(function (q) { return q.id === id; }); })) }
+      : premiere
       ? { top2: draft.pair.map(function (q) { return q.id; }), lswin: draft.winner.id }
       : { win: draft.tops[0].id, low: draft.low ? draft.low.id : null, stay: draft.stay.id, double: draft.double || null };
+    const init = { lowMode: pick.lowMode, low: pick.low };
     let step = 0;
     let moreOpen = !!pick.double;         // the More options menu starts open if a double is already set
 
-    const TEXT = premiere ? {
+    function lowText() {
+      if (pick.lowMode === 'btm3') return 'No LOW: all three queens are up for the chop (BTM3).';
+      if (pick.lowMode === 'nolow') return 'No LOW this week. Pick a queen to make her the LOW, or leave it as it is.';
+      return 'Pick the queen who is safe from the bottom (LOW). The other two are up for the chop.';
+    }
+
+    const TEXT = legacy ? {
+      top2:  ['Choose the top 2', 'Pick the two queens who lip sync for the win. The other top queen will be HIGH.', opts.top2],
+      low:   ['Choose the bottom', lowText(), opts.pool],
+      lswin: ['Choose the winner', 'Pick who wins the lip sync and gets the power to chop. The other queen is TOP 2.', opts.win],
+      chop:  ['The chop', 'Pick the lipstick the winner chose. That queen goes home.', opts.chop]
+    } : premiere ? {
       top2:  ['Choose the top 2', 'Pick the two queens who lip sync for the win. The other tops will be HIGH.', opts.top2],
       lswin: ['Choose the winner', 'Pick who wins the lip sync. The other queen is TOP 2.', opts.win]
     } : {
@@ -819,7 +954,11 @@ const Episode = (function () {
     function lockIn() {
       const edits = {};
       if (steps.indexOf('win') !== -1) edits.win = pick.win;
-      if (steps.indexOf('low') !== -1) edits.low = pick.low;
+      if (steps.indexOf('low') !== -1) {
+        if (!legacy) edits.low = pick.low;
+        else if (pick.lowMode !== init.lowMode || pick.low !== init.low) { edits.low = pick.low; edits.bottomMode = pick.lowMode; }
+      }
+      if (steps.indexOf('chop') !== -1) edits.chop = pick.chop;
       if (steps.indexOf('stay') !== -1) {
         edits.double = pick.double;                 // null = a normal lip sync
         if (!pick.double) edits.out = opts.out.find(function (id) { return id !== pick.stay; });
@@ -829,6 +968,8 @@ const Episode = (function () {
       draft = GRX.applyRig(draft, edits);
       currentLog = previewLog(draft);
       scenes = buildScenes(currentLog);              // same scenes, new results
+      const at = scenes.findIndex(function (s) { return s.id === shownId; });
+      if (at !== -1) sceneIndex = at + 1;            // stay on the same screen even if a scene was added or removed
       updateDev(scenes[sceneIndex - 1]);
       rigDialog.close();
     }
@@ -837,7 +978,7 @@ const Episode = (function () {
       const kind = steps[step];
       const multi = kind === 'top2';                 // pick exactly 2
       rigTitle.textContent = TEXT[kind][0];
-      rigText.textContent = TEXT[kind][1];
+      rigText.textContent = (legacy && kind === 'low') ? lowText() : TEXT[kind][1];
       rigDialog.classList.toggle('modal--wide', multi);
 
       // Buttons first, so a pick can switch Next / Lock In on and off
@@ -856,7 +997,8 @@ const Episode = (function () {
       function paint() {
         Array.from(rigGrid.children).forEach(function (child, i) {
           const id = TEXT[kind][2][i];
-          const on = multi ? pick.top2.indexOf(id) !== -1
+          const on = (legacy && kind === 'low') ? (pick.lowMode === 'low' && pick.low === id)
+                   : multi ? pick.top2.indexOf(id) !== -1
                    : (kind === 'stay' && pick.double) ? false : pick[kind] === id;
           child.classList.toggle('is-selected', on);
           child.setAttribute('aria-pressed', String(on));
@@ -865,6 +1007,10 @@ const Episode = (function () {
       // "More options" (regular lip syncs only): opens Save Both / Eliminate Both
       function drawDoubles() {
         rigExtra.textContent = '';
+        if (legacy && kind === 'low') {
+          rigExtra.appendChild(make('p', 'modal-text rig-note', 'Deselecting the current low queen will create a BTM3.'));
+          return;
+        }
         if (kind !== 'stay') return;
         const toggle = make('button', 'rig-more', 'More options');
         toggle.type = 'button';
@@ -889,8 +1035,15 @@ const Episode = (function () {
         rigExtra.appendChild(panel);
       }
       TEXT[kind][2].forEach(function (id) {
-        const b = rigCard(id, false);
+        const b = kind === 'chop' ? rigLipstick(id) : rigCard(id, false);
         b.addEventListener('click', function () {
+          if (legacy && kind === 'low') {                 // click a queen = LOW, click her again = BTM3
+            if (pick.lowMode === 'low' && pick.low === id) { pick.lowMode = 'btm3'; }
+            else { pick.lowMode = 'low'; pick.low = id; }
+            rigText.textContent = lowText();
+            paint();
+            return;
+          }
           if (multi) {
             const at = pick.top2.indexOf(id);
             if (at !== -1) pick.top2.splice(at, 1);            // click again = unpick
@@ -999,8 +1152,8 @@ const Episode = (function () {
     else nextBtn.textContent = (allShown && season.done) ? 'To the finale' : 'Continue';
     // Choose Outcome: only with riggory on, on the scenes just before a result
     if (rigBtn) {
-      const mode = shownId === 'lipsync' ? 'lipsync' : 'results';
-      const episodeRig = draft && (shownId === 'critiques' || shownId === 'lipsync') &&
+      const mode = shownId === 'lipsync' ? 'lipsync' : (shownId === 'chop' ? 'chop' : 'results');
+      const episodeRig = draft && (shownId === 'critiques' || shownId === 'lipsync' || (shownId === 'chop' && draft.kind === 'legacy')) &&
                          rigStepsFor(mode, GRX.rigOptions(draft)).length;
       rigBtn.hidden = !(episodeRig || finaleRigKind());
     }
@@ -1044,7 +1197,11 @@ const Episode = (function () {
     }
     const scene = scenes[sceneIndex++];
     // The result is final now: record it (regular: before 'shantay' / 'double-sashay', premiere: before 'winner')
-    if (draft && (scene.id === 'shantay' || scene.id === 'double-sashay' || scene.id === 'winner')) {
+    // Lip Sync Legacy: recorded only once the chop is final (the lipstick reveal, or the blocked premiere)
+    const recordNow = draft && (draft.kind === 'legacy'
+      ? (scene.id === 'chop-reveal' || scene.id === 'block')
+      : (scene.id === 'shantay' || scene.id === 'double-sashay' || scene.id === 'winner'));
+    if (recordNow) {
       currentLog = GRX.commitEpisode(season, draft);
       draft = null;
     }
@@ -1084,6 +1241,13 @@ const Episode = (function () {
                   'You have ' + cast + '. Add more queens or pick a different premiere.');
         return;
       }
+      // Lip Sync Legacy needs a minimum cast too
+      const LG = GRX_CONFIG.legacy;
+      if (settings.format === 'lipsync-legacy' && LG && LG.minCast && cast < LG.minCast) {
+        showError('You must have at least ' + LG.minCast + ' queens in your cast to use Lip Sync Legacy. ' +
+                  'You have ' + cast + '. Add more queens or pick a different format.');
+        return;
+      }
       // The Talent Show extra needs a minimum cast too
       const X = GRX_CONFIG.talentShowExtra;
       if (X && (settings.extras || []).indexOf(X.id) !== -1 && cast < X.minCast) {
@@ -1106,7 +1270,7 @@ const Episode = (function () {
     rigBtn.addEventListener('click', function () {
       const fk = finaleRigKind();
       if (fk) openFinaleRig(fk);
-      else openRig(shownId === 'lipsync' ? 'lipsync' : 'results');
+      else openRig(shownId === 'lipsync' ? 'lipsync' : (shownId === 'chop' ? 'chop' : 'results'));
     });
     nextBtn.before(rigBtn);
   }

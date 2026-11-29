@@ -157,10 +157,18 @@ const GRX_CONFIG = {
      lowest score of the week), but with this chance picks another bottom queen.
      Forced for now: Regular premiere, Top 3 finale, no extras. */
   legacy: {
+    minCast: 10,     // Lip Sync Legacy needs at least this many queens (checked on the setup screen)
+    maxHighs: 1,            // HARD CAP: HIGH queens per week (top 2 + this = 3 up top)
+    maxInTopAndBottom: 6,   // HARD CAP: top 2 + HIGHs + LOW + bottom never go above this (3 up top, 3 at the bottom)
+    /* high: how many HIGH queens at most (1 = a HIGH most weeks, if there is room).
+       lowChance: chance of one LOW queen (safe, not up for the chop). A LOW only
+       happens with a BTM2: in a BTM3 every queen in the bottom is up for the chop.
+       BTM3s are rare early, more common mid season, and certain near the end. */
     shapes: [
-      { minQueens: 10, bottom: 2 },
-      { minQueens: 7,  bottom: 2, bottom3Chance: 0.5 },
-      { minQueens: 5,  bottom: 3 },
+      { minQueens: 10, bottom: 2,                      high: 1, lowChance: 1 },   // early: always a BTM2
+      { minQueens: 8,  bottom: 2, bottom3Chance: 0.2,  high: 1, lowChance: 1 },   // middle: the odd BTM3
+      { minQueens: 7,  bottom: 2, bottom3Chance: 0.5,  high: 1, lowChance: 0.6 },
+      { minQueens: 5,  bottom: 3, high: 1 },                                          // end: always a BTM3
       { minQueens: 4,  bottom: 2 }
     ],
     surpriseChance: 0.25
