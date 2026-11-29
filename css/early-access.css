@@ -171,3 +171,91 @@
   .ea.is-unlocking .ea-ring-glow { animation-duration: 0.01s; }
   .ea-form.is-shaking { animation: none; }
 }
+
+
+/* ==========================================================================
+   Coming soon page (shown first) + the small links at the bottom
+   ========================================================================== */
+.ea-landing {
+  position: fixed;
+  inset: 0;
+  z-index: 210;                               /* in front of the lock page */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #E5F1E9;
+  font-family: 'Outfit', sans-serif;
+  transition: opacity 0.5s ease, visibility 0.5s ease;
+}
+.ea-landing.is-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+
+.ea-announcement {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: clamp(12px, 2.3vw, 46px);
+  padding: 24px;
+  width: 100%;
+}
+.ea-wordmark {
+  margin: 0;
+  color: #286952;
+  font-size: clamp(48px, 9vw, 180px);
+  font-weight: 900;
+  letter-spacing: -0.065em;
+  line-height: 0.95;
+  white-space: nowrap;
+}
+.ea-wordmark span {
+  color: #2CBF79;
+  font-size: 0.78em;
+  display: inline-block;
+  animation: ea-online-pulse 2s ease-in-out infinite;
+}
+@keyframes ea-online-pulse {
+  0%, 100% { text-shadow: 0 0 3px rgba(44, 191, 121, 0.2), 0 0 8px rgba(44, 191, 121, 0.15); }
+  50%      { text-shadow: 0 0 8px rgba(44, 191, 121, 0.65), 0 0 20px rgba(44, 191, 121, 0.4), 0 0 32px rgba(44, 191, 121, 0.2); }
+}
+.ea-launch {
+  margin: 0;
+  color: #2CBF79;
+  font-size: clamp(17px, 3.9vw, 78px);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  white-space: nowrap;
+}
+@media (max-width: 480px) {
+  .ea-wordmark { font-size: 11vw; }
+  .ea-launch   { font-size: 4.5vw; }
+}
+
+/* Small text links at the very bottom ("I have early access" / "Back") */
+.ea-corner {
+  position: absolute;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  font: inherit;
+  font-family: var(--font-body, 'Outfit', sans-serif);
+  font-weight: 700;
+  font-size: 0.85rem;
+  letter-spacing: 0.02em;
+  color: #286952;
+  opacity: 0.6;
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+.ea-corner:hover, .ea-corner:focus-visible { opacity: 1; outline: none; }
+.ea.is-unlocking .ea-back { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ea-wordmark span { animation: none; }
+  .ea-landing { transition-duration: 0.01s; }
+}
