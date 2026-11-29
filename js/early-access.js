@@ -1,27 +1,3 @@
-/* ==========================================================================
-   GreenRoom Simulator - js/early-access.js
-   The early access lock screen. While enabled, visitors see a locked page and
-   must enter an early access code. A correct code plays the unlock animation
-   (ring closes, lock opens, welcome text) and fades to the home screen. The
-   page locks again on every refresh (set rememberUnlock to true to remember the browser).
-
-   TO OPEN THE SITE TO EVERYONE: set enabled to false. Nothing else changes.
-   THE CODES ARE NOT STORED HERE. Only scrambled fingerprints (SHA-256 hashes)
-   are, so reading this file doesn't reveal them. When someone types a code, the
-   page scrambles it the same way and compares.
-   TO ADD A CODE: open the site, press F12, open the Console and type
-       EarlyAccess.hash('YOUR-NEW-CODE')
-   then paste the result into codeHashes below. Use long, random codes (short or
-   simple ones can be guessed from the hash). Codes are not case sensitive.
-   TO REMOVE A CODE: delete its hash. Change salt = every old hash stops working.
-
-   IMPORTANT: this runs in the visitor's browser, so it is a "velvet rope", not
-   real security. It hides the codes, but it can't stop someone who edits the
-   page itself. Fine for early access; not for anything secret.
-
-   Plain script (NOT deferred, see index.html): EarlyAccess is global.
-   ========================================================================== */
-
 'use strict';
 
 const EARLY_ACCESS = {
