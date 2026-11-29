@@ -3,7 +3,7 @@
    The early access lock screen. While enabled, visitors see a locked page and
    must enter an early access code. A correct code plays the unlock animation
    (ring closes, lock opens, welcome text) and fades to the home screen. The
-   browser remembers it, so the code is only needed once per browser.
+   page locks again on every refresh (set rememberUnlock to true to remember the browser).
 
    TO OPEN THE SITE TO EVERYONE: set enabled to false. Nothing else changes.
    THE CODES ARE NOT STORED HERE. Only scrambled fingerprints (SHA-256 hashes)
@@ -31,6 +31,7 @@ const EARLY_ACCESS = {
     '8448d3dac9f620b8aa3f2dff948b692a8f722d1c7c5bef3932b34b25dfd0dab9',
     '59ec8bec78fbac703bd01f3645c5cfdd1fe6c1112700d4d4b19af0f123a0bbbe'
   ],
+  rememberUnlock: false,                      // <-- false = locks again on every refresh. true = remember this browser
   storageKey: 'greenroom-early-access'
 };
 
@@ -82,9 +83,14 @@ const EarlyAccess = (function () {
   }
 
   function isUnlocked() {
+    if (!EARLY_ACCESS.rememberUnlock) {                  // not remembering: forget any earlier unlock too
+      try { localStorage.removeItem(EARLY_ACCESS.storageKey); } catch (e) { /* ignore */ }
+      return false;
+    }
     try { return localStorage.getItem(EARLY_ACCESS.storageKey) === '1'; } catch (e) { return false; }
   }
   function remember() {
+    if (!EARLY_ACCESS.rememberUnlock) return;
     try { localStorage.setItem(EARLY_ACCESS.storageKey, '1'); } catch (e) { /* private mode: ask again next visit */ }
   }
 
