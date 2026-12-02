@@ -19,12 +19,16 @@
   <link rel="stylesheet" href="css/episode.css">  <!-- basic episode screen (GRX test UI) -->
   <link rel="stylesheet" href="css/track-record.css"> <!-- track record table -->
   <link rel="stylesheet" href="css/riggory.css">  <!-- riggory popup + button -->
+  <link rel="stylesheet" href="css/girl-groups.css"> <!-- girl groups episode -->
+  <link rel="stylesheet" href="css/maintenance.css"> <!-- maintenance screen -->
 
+  <!-- Maintenance mode (turn it on in js/maintenance.js). NOT deferred: it must run straight away so the site never flashes. -->
+  <script src="js/maintenance.js"></script>
 </head>
 <body>
 
   <!-- Version label: stuck to the top left of every screen. Change the text here when you release a new version. -->
-  <div class="version" id="app-version">v0.1.1</div>
+  <div class="version" id="app-version">v0.1.0</div>
 
   <!-- ==========================================================
        SCREENS
@@ -182,6 +186,15 @@
     <div class="info-card">
       <article class="release">
         <header class="release-head">
+          <h3 class="release-version">v0.2.0</h3>
+          <span class="release-date">Dec 4th 2026</span>
+        </header>
+        <ul class="release-list">
+          <li>Added Girl Group Episode Dimension.</li>
+        </ul>
+      </article>
+      <article class="release">
+        <header class="release-head">
           <h3 class="release-version">v0.1.1</h3>
           <span class="release-date">Dec 2nd 2026</span>
         </header>
@@ -298,6 +311,7 @@
   <script src="js/data/options.js" defer></script>
   <script src="js/data/runway-themes.js" defer></script>
   <script src="js/data/lipsync-songs.js" defer></script>
+  <script src="js/data/group-names.js" defer></script>
   <script src="js/navigation.js" defer></script>
   <script src="js/setup.js" defer></script>
   <script src="js/cast.js" defer></script>
