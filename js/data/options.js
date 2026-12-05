@@ -102,7 +102,7 @@ const SETUP_OPTIONS = [
     choices: [
       { id: 'riggory',      label: 'User Riggory', note: 'Choose the outcome of each episode if you want to' },
       { id: 'talentshow',   label: 'Talent Show',        note: 'Needs 10+ queens', formats: ['regular'], menu: 'challenges' },
-      { id: 'congeniality', label: 'Miss Congeniality',  note: 'Awarded to the most robbed queen',        menu: 'finale' },
+      { id: 'congeniality', label: 'Miss Congeniality',  note: 'Awarded to the most congenial queen',        menu: 'finale' },
       { id: 'goldenboot',   label: 'Golden Boot',        note: 'Awarded to the worst look of the season', menu: 'finale' }
     ]
   }
