@@ -869,6 +869,23 @@ const Episode = (function () {
                text: 'The finalists enter the stage.',
                groups: [{ size: finalistSize(count), items: plain(fin.finalists) }] });
 
+    // 3b. Awards (only the ones switched on in Extras): an intro, then one screen per award
+    const aw = season.awards || {};
+    if (aw.congeniality || aw.goldenBoot) {
+      out.push({ id: 'awards-intro', kicker: 'Before we crown a winner', big: 'Awards',
+                 text: 'Now it\u2019s time for some awards.' });
+      if (aw.congeniality) {
+        out.push({ id: 'award-congeniality', kicker: 'The first award', title: 'Miss Congeniality',
+                   text: 'And the award for Miss Congeniality goes to\u2026 ' + name(aw.congeniality) + '!',
+                   groups: [{ big: true, items: [item(aw.congeniality, 'MISS CON', 'miss-con')] }] });
+      }
+      if (aw.goldenBoot) {
+        out.push({ id: 'award-goldenboot', kicker: aw.congeniality ? 'The next award' : 'The award', title: 'The Golden Boot',
+                   text: 'And the Golden Boot, for the worst look of the season, goes to\u2026 ' + name(aw.goldenBoot) + '!',
+                   groups: [{ big: true, items: [item(aw.goldenBoot, 'GOLDEN BOOT', 'golden-boot')] }] });
+      }
+    }
+
     // 4. The final lip sync (Lip Sync For The Crown plays three, see crownScenes)
     let pair = fin.finalists;
     if (fin.matches) {

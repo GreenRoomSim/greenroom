@@ -108,6 +108,8 @@ const GRX_CONFIG = {
       weights: { acting: 0.5, comedy: 0.5 } },
     { id: 'ball', once: true,        name: 'Ball',        category: 'design', firstEpisode: 'never',
       weights: { design: 1 } },
+    { id: 'roast', once: true,    name: 'Roast',    category: 'comedy', stages: ['middle','end'],
+      weights: { comedy: 1 } },
     { id: 'makeover', once: true,    name: 'Makeover',    category: 'design', stages: ['end'],
       weights: { design: 0.7, performance: 0.3 } }
   ],
@@ -238,6 +240,19 @@ const GRX_CONFIG = {
     winBonus: 2,        // 3 wins vs 1 win: the 3-win queen goes through ~86% (equal lip sync), ~57% (vs an amazing lip syncer)
     btm2Penalty: 0.5,
     recordChaos: 2
+  },
+
+  /* FINALE AWARDS (Extras on the setup screen, off by default). Given to queens
+     who are NOT in the finale; they replace GUEST on the track record. One
+     award per queen. Miss Congeniality is picked first, then the Golden Boot.
+       congeniality: the MOST ROBBED queen = the best season record among the
+                     eliminated queens (points below per placement), or with
+                     randomChance a random eligible queen instead.
+       goldenBoot:   the WORST LOOK = lowest design stat + a random roll. */
+  awards: {
+    congeniality: { id: 'congeniality', randomChance: 0.2,
+      points: { WIN: 2, TOP2: 1.5, HIGH: 1, SAFE: 0, 'SAFE-C': 0, RUN: 0, LOW: -0.25, BTM1: -0.5, BTM2: -0.5, BTM3: -0.5 } },
+    goldenBoot:   { id: 'goldenboot', lookRoll: 2 }
   },
 
   finale: {
