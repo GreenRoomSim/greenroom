@@ -86,6 +86,8 @@ const GRX_CONFIG = {
        stages:       when in the season it can appear, from the `stages` list
                      below, e.g. ['start', 'middle']. Leave out = anywhere.
        once:         true = can only appear once per season (the staples)
+       slots:        { first: w, last: w } = only in the first and/or last
+                     episode before the finale, w = how likely (1 = normal)
        firstEpisode: 'only'  = episode 1 only (and it is picked there)
                      'never' = anywhere except episode 1
                      leave out = no rule */
@@ -110,6 +112,10 @@ const GRX_CONFIG = {
       weights: { design: 1 } },
     { id: 'roast', once: true,    name: 'Roast',    category: 'comedy', stages: ['middle','end'],
       weights: { comedy: 1 } },
+    /* Rumix: only the first episode (rare) or the last episode before the finale
+       (more common). slots = how likely, where 1 = as likely as a normal challenge. */
+    { id: 'rumix', once: true, name: 'Rumix', category: 'performance', slots: { first: 0.3, last: 3 },
+      weights: { performance: 0.5, lipSync: 0.5 } },
     { id: 'makeover', once: true,    name: 'Makeover',    category: 'design', stages: ['end'],
       weights: { design: 0.7, performance: 0.3 } }
   ],
@@ -254,6 +260,13 @@ const GRX_CONFIG = {
       points: { WIN: 2, TOP2: 1.5, HIGH: 1, SAFE: 0, 'SAFE-C': 0, RUN: 0, LOW: -0.25, BTM1: -0.5, BTM2: -0.5, BTM3: -0.5 } },
     goldenBoot:   { id: 'goldenboot', lookRoll: 2 }
   },
+
+  /* GOLDEN BALUT twist (Extras > Twists). Top 4 / Lip Sync For The Crown finales
+     only. When atQueens queens are left, the eliminated queens return as the
+     Drag Council and each votes at random for one queen. A tie is a coin toss.
+     The winner can't be LOW or BTM that week (she is shown as SAFE with a gold
+     ring) and can't be cut in a Top 4 finale: she is guaranteed a finale spot. */
+  goldenBalut: { id: 'goldenbalut', atQueens: 5, finales: ['top4', 'crown'] },
 
   finale: {
     /* WINNER (Top 3 / Top 4 finale): the finalist with the best TRACK RECORD
