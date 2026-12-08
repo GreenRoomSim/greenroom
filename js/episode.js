@@ -46,6 +46,7 @@ const Episode = (function () {
   let sceneIndex = 0;       // how many scenes of this episode have been shown
   let currentLog = null;    // the episode log being played (for the dev panel)
   let devPanel = null;
+  let curBalut = null;      // id of the Golden Balut holder to badge on cards in the scene being drawn
 
   // Riggory (only when the "User Riggory" extra is switched on in Setup)
   let rigOn = false;        // is riggory on for this season?
@@ -349,7 +350,32 @@ const Episode = (function () {
     return out;
   }
 
+  // Golden Balut: twist announcement, the Drag Council votes (a banner on each
+  // returning queen says who she voted for), a coin toss if tied, then the reveal.
+  function balutScenes(out, ev) {
+    const b = ev.balut;
+    out.push({ id: 'twist', kicker: 'Ladies, ladies, ladies...', title: 'Now it\u2019s time for a twist',
+               big: 'The Golden Balut',
+               text: 'One queen is about to be guaranteed a place in the grand finale.' });
+    out.push({ id: 'council', title: 'The Drag Council',
+               text: 'The eliminated queens return to vote for who earns the Golden Balut.',
+               groups: [{ size: 'compact', items: b.votes.map(function (v) {
+                 const it = item(v.voter);
+                 it.banner = 'VOTED ' + name(v.vote).toUpperCase();
+                 return it;
+               }) }] });
+    if (b.coinToss) {
+      out.push({ id: 'cointoss', kicker: 'The votes are tied', title: 'Coin toss',
+                 coin: { tied: b.coinToss, winner: b.winner } });
+    }
+    out.push({ id: 'balut', kicker: 'The Golden Balut',
+               text: b.coinToss ? 'The coin has decided.' : 'The Drag Council has spoken.',
+               groups: [{ size: 'mid', items: [item(b.winner, 'GOLDEN BALUT', 'win', 'winner')],
+                          text: name(b.winner) + ', you hold the Golden Balut. You are guaranteed a place in the grand finale!' }] });
+  }
+
   function regularTopsBottoms(out, log, ev) {
+    if (ev.balut) balutScenes(out, ev);
     if (ev.safe.queens.length) {
       out.push({ id: 'safe', title: 'Safe',
                  text: 'These queens are safe and head to Untucked.',
@@ -379,6 +405,13 @@ const Episode = (function () {
 
     // Bottom results: the safe LOW queen on top, the bottom 2 underneath
     const btmGroups = [];
+    if (r.balutSaved) {
+      btmGroups.push({
+        size: 'mid',
+        items: [item(r.balutSaved, 'SAFE', 'safe')],
+        text: name(r.balutSaved) + ', the Golden Balut keeps you safe.'
+      });
+    }
     if (r.low) {
       btmGroups.push({
         size: 'mid',
@@ -503,6 +536,8 @@ const Episode = (function () {
     out.push({ id: 'gg-winner', kicker: 'The top queens', together: true, groups: topGroups });
     // 9. Losing team: lows + BTM2
     const btmGroups = [];
+    if (r.safe && r.safe.length) btmGroups.push({ size: 'compact', items: r.safe.map(function (id) { return item(id, 'SAFE', 'safe'); }),
+                                       text: 'You were on the losing team, but you did enough this week. You are safe.' });
     if (r.low.length) btmGroups.push({ size: 'compact', items: r.low.map(function (id) { return item(id, 'LOW', 'low'); }),
                                        text: 'You were on the losing team, but you are... safe.' });
     btmGroups.push({ size: 'compact', items: r.btm2.map(function (id) { return item(id, 'BTM2', 'btm'); }),
@@ -619,6 +654,15 @@ const Episode = (function () {
 
     regularTopsBottoms(out, log, ev);
     lipsyncTail(out, ev);
+    // Golden Balut: the holder's card shows a gold egg from the vote onward
+    const holder = ev.balut ? ev.balut.winner : (season && season.balut);
+    if (holder) {
+      let after = !ev.balut;                       // a later episode: the egg shows all episode
+      out.forEach(function (sc) {
+        if (sc.id === 'balut') after = true;
+        if (after) sc.balutId = holder;
+      });
+    }
     return out;
   }
 
@@ -631,7 +675,7 @@ const Episode = (function () {
     return node;
   }
 
-  function makeQueenCard(id, fx, team) {
+  function makeQueenCard(id, fx, team, banner) {
     const queen = queenData(id);
     const card = make('div', 'queen-card scene-card' + (fx === 'winner' ? ' is-winner' : '') +
                              (fx === 'glow' ? ' is-glow' : '') + (fx === 'out' ? ' is-out' : '') +
@@ -651,6 +695,12 @@ const Episode = (function () {
 
     card.appendChild(portrait);
     card.appendChild(label);
+    if (id === curBalut) card.appendChild(make('span', 'balut-egg'));
+    if (banner) {
+      const tag = make('span', 'team-badge', banner);
+      tag.style.setProperty('--team', '#ffed00');
+      card.appendChild(tag);
+    }
     if (team !== undefined && team !== null) {
       const badge = make('span', 'team-badge', teamName(team).toUpperCase());
       badge.style.setProperty('--team', TEAMS[team].color);
@@ -695,6 +745,7 @@ const Episode = (function () {
   }
 
   function drawScene(scene) {
+    curBalut = scene.balutId || null;
     stageBox.textContent = '';
     if (scene.kicker) stageBox.appendChild(make('p', 'scene-kicker', scene.kicker));
     if (scene.title)  stageBox.appendChild(make('h3', 'scene-title', scene.title));
@@ -702,6 +753,18 @@ const Episode = (function () {
     if (scene.text)   stageBox.appendChild(make('p', 'scene-text', scene.text));
 
     if (scene.chop) drawChop(scene.chop);
+    if (scene.coin) {                       // coin toss: a spinning coin, then who it lands on
+      const wrap = make('div', 'coin-wrap');
+      const coin = make('div', 'coin');
+      coin.appendChild(make('span', 'coin-face', '\u2605'));
+      wrap.appendChild(coin);
+      stageBox.appendChild(wrap);
+      const tied = make('p', 'scene-text', scene.coin.tied.map(name).join('  vs  '));
+      stageBox.appendChild(tied);
+      const result = make('p', 'scene-text scene-late coin-result', 'The coin lands on ' + name(scene.coin.winner) + '!');
+      result.style.setProperty('--d', '3.2s');
+      stageBox.appendChild(result);
+    }
     if (scene.groupPick) drawGroupPick(scene.groupPick);
 
     // Performance categories: one row per category, each row appears as one piece
@@ -732,7 +795,7 @@ const Episode = (function () {
         wrap.style.setProperty('--d', t.toFixed(2) + 's');           // card AND tag read this
         if (scene.together) wrap.style.setProperty('--tag-gap', '0s');
         if (it.fx === 'crown') wrap.appendChild(make('span', 'scene-crown'));
-        wrap.appendChild(makeQueenCard(it.id, it.fx));
+        wrap.appendChild(makeQueenCard(it.id, it.fx, undefined, it.banner));
         if (it.tag) wrap.appendChild(make('span', 'scene-tag ' + (it.tone || ''), it.tag));
         row.appendChild(wrap);
         lastDelay = t;
@@ -918,23 +981,8 @@ const Episode = (function () {
     }
     out.push({ id: 'finale-winner', kicker: 'Your winner', confetti: true, groups: winGroups });
 
-    // 7. Recap + track record
-    const mostOf = function (key) {
-      const max = Math.max.apply(null, queens.map(function (q) { return q[key]; }));
-      if (max === 0) return 'Nobody';
-      return queens.filter(function (q) { return q[key] === max; })
-                   .map(function (q) { return q.name; }).join(', ') + ' (' + max + ')';
-    };
-    out.push({ id: 'recap', kicker: 'Season recap', title: name(winner) + ' wins!',
-               recap: [
-                 ['Winner', name(winner)],
-                 ['Runner' + (fin.runnersUp.length === 1 ? '-up' : 's-up'), names(fin.runnersUp)],
-                 ['Most challenge wins', mostOf('wins')],
-                 ['Most bottom 2s', mostOf('lipSyncs')],
-                 ['First out', name(season.eliminated[0].id)],
-                 ['Episodes', String(season.episodes.length + 1)]
-               ],
-               track: true });
+    // 7. Winner title + track record straight underneath
+    out.push({ id: 'recap', title: name(winner) + ' wins!', track: true });
     return out;
   }
 
